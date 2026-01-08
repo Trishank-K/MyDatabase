@@ -144,4 +144,20 @@ Atomicity answers the question: _can someone observe a broken or partial state?_
 `Hence n should not be too large and not too small. So DBs pick:just enough n to saturate one (or a few) I/O units — and no more`
 
 ## B+ Trees
-- B+Trees are a variant of B-Trees. In a B+Tree, internal nodes do not store values, values only exist in leaf nodes. This leads to shorter nodes, since now the internal nodes have more space for branches.
+B+Trees are a variant of B-Trees. In a B+Tree, internal nodes do not store values, values only exist in leaf nodes. This leads to shorter nodes, since now the internal nodes have more space for branches.
+
+## Log structured storage
+
+Log structured merge(LSM) trees buffer updates and merge them later to amortize write cost. Data is first written to a small file with recent updates while older data stays in a larger file. When the small file reaches a size limit it is merged into the large file, producing a new sorted file. The merge cost is O(N) but it runs concurrently with reads and writes.
+
+## Multiple levels
+
+Using only two files causes high write amplification because the large file is rewritten often. Adding multiple levels reduces this. Each level is merged into the next larger level when it grows too big. Levels grow exponentially which minimizes write amplification when similarly sized levels are merged. The trade off is that more levels reduce write cost but increase read and query complexity.
+
+## Level - Tree or Array?
+
+A level could be a sorted array and we can find keys using Binary search, but it would still lead to random disk reads. A binary tree is no better since a single page typically would contain a single node and just one key, which wastes a lot of space. So a sensible choice is to use B-tree inside a level which constitutes the "Tree" part in LSM Trees.
+
+## LSM Tree Queries
+- Keys can be in any levels, so to query an LSM-tree, the results from each level are combined (n-way merge for range queries).
+- For point queries, Bloom filters can be used as an optimization to reduce the number of searched levels, for eg. If Bloom filter says True for a key in a certain level, we search the key in that level, but if it says False, we can skip that level entirely, since `Bloom filters never give false negatives, Only false positives.`
